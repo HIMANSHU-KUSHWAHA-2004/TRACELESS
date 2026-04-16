@@ -1,0 +1,53 @@
+services:
+  firefox:
+    image: jlesage/firefox
+    container_name: firefox
+    ports:
+      - "5800:5800"
+    volumes:
+      # Choose storage mode: virtual or local
+      # Set STORAGE_MODE=virtual for tmpfs, STORAGE_MODE=local for host filesystem
+      - firefox_downloads:/config/downloads
+    environment:
+      - MOZ_DISABLE_AUTO_UPDATE=1
+
+  backend:
+    build:
+      context: ./backend
+    container_name: flask-backend
+    environment:
+      FIREFOX_URL: http://localhost:5800
+      FIREFOX_CONTAINER_NAME: firefox
+      DOWNLOADS_DIR: /app/downloads
+      # STORAGE_MODE options: "virtual" (default) or "local"
+      STORAGE_MODE: virtual
+      SESSION_CLEANUP: "true"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      # Virtual mode: tmpfs  |  Local mode: ./downloads (host disk)
+      - firefox_downloads:/app/downloads
+    ports:
+      - "5000:5000"
+    depends_on:
+      - firefox
+
+  frontend:
+    build:
+      context: ./frontend
+    container_name: react-frontend
+    ports:
+      - "3000:3000"
+    environment:
+      - REACT_APP_API_URL=http://localhost:5000
+    depends_on:
+      - backend
+
+volumes:
+  # Virtual filesystem: tmpfs (RAM-based)
+  # Exists only during container lifetime, auto-deleted on restart
+  firefox_downloads:
+    driver: local
+    driver_opts:
+      type: tmpfs
+      device: tmpfs
+      o: "size=1g"  # 1GB max size for virtual mode
